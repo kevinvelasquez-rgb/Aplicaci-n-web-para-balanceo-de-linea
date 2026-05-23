@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Balanceo de Línea · RPW</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<nav class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-brand">
+      <div class="brand-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="7" width="4" height="10"/><rect x="10" y="4" width="4" height="13"/><rect x="18" y="2" width="4" height="15"/>
+          <line x1="2" y1="20" x2="22" y2="20"/>
+        </svg>
+      </div>
+      <div>
+        <span class="brand-title">LineBalance<span class="brand-dot">.</span>RPW</span>
+        <span class="brand-sub">Ingeniería Industrial · Algoritmo de Peso Posicional Ranqueado</span>
+      </div>
+    </div>
+    <div class="topbar-badge">v1.0</div>
+  </div>
+</nav>
+
+<main class="main">
+
+  <!-- HERO SECTION -->
+  <section class="hero">
+    <div class="hero-content">
+      <h1 class="hero-title">Balanceo de <span class="highlight">Línea de Ensamble</span></h1>
+      <p class="hero-desc">Ingrese los datos del proceso y el algoritmo RPW asignará las tareas a las estaciones de trabajo minimizando el tiempo ocioso.</p>
+    </div>
+    <div class="hero-info">
+      <div class="info-pill"><span class="dot green"></span>10 Tareas</div>
+      <div class="info-pill"><span class="dot blue"></span>Precedencias</div>
+      <div class="info-pill"><span class="dot amber"></span>TC Configurable</div>
+    </div>
+  </section>
+
+  <!-- INPUT GRID -->
+  <div class="input-grid">
+
+    <!-- Panel TC -->
+    <div class="card card-tc">
+      <div class="card-header">
+        <div class="card-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+        </div>
+        <h2 class="card-title">Tiempo de Ciclo</h2>
+      </div>
+      <p class="card-desc">Tiempo máximo disponible por estación de trabajo.</p>
+      <div class="field">
+        <label class="field-label">TC deseado (horas)</label>
+        <div class="input-suffix">
+          <input type="number" id="cycle_time" min="0.01" step="0.01" placeholder="0.00" class="field-input">
+          <span class="suffix-text">h</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel Tiempos -->
+    <div class="card card-times">
+      <div class="card-header">
+        <div class="card-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+            <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+          </svg>
+        </div>
+        <h2 class="card-title">Tiempos de Tarea</h2>
+      </div>
+      <div class="task-table">
+        <div class="task-table-head">
+          <span>Tarea</span>
+          <span>Descripción</span>
+          <span>Tiempo (h)</span>
+        </div>
+        {% for i in range(1, 11) %}
+        <div class="task-table-row">
+          <span class="task-badge">T{{ i }}</span>
+          <span class="task-name">Operación {{ i }}</span>
+          <input type="number" id="time_{{ i }}" min="0.01" step="0.01" placeholder="0.00" class="task-input">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Panel Precedencias -->
+    <div class="card card-prec">
+      <div class="card-header">
+        <div class="card-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+          </svg>
+        </div>
+        <h2 class="card-title">Relaciones de Precedencia</h2>
+      </div>
+      <p class="card-desc">Predecesores separados por coma. Vacío si no tiene.</p>
+      <div class="task-table">
+        <div class="task-table-head">
+          <span>Tarea</span>
+          <span>Predecede a</span>
+          <span>Predecesores</span>
+        </div>
+        {% for i in range(1, 11) %}
+        <div class="task-table-row">
+          <span class="task-badge">T{{ i }}</span>
+          <span class="task-name pred-arrow">→ siguiente</span>
+          <input type="text" id="pred_{{ i }}" placeholder="Ej: 1, 3" class="task-input pred-input">
+        </div>
+        {% endfor %}
+      </div>
+
+      <div id="error-msg"></div>
+
+      <button class="btn-run" onclick="runBalance()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+        Ejecutar Algoritmo RPW
+        <div class="btn-spinner" id="spinner"></div>
+      </button>
+    </div>
+
+  </div><!-- /input-grid -->
+
+  <!-- RESULTS -->
+  <section id="results" style="display:none;">
+
+    <div class="results-header">
+      <h2 class="results-title">Resultados del Balanceo</h2>
+      <div class="results-divider"></div>
+    </div>
+
+    <!-- METRICS -->
+    <div class="metrics-grid" id="metrics-bar"></div>
+
+    <!-- TABLES -->
+    <div class="tables-grid">
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon amber">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
+          </div>
+          <h2 class="card-title">Ranking RPW</h2>
+        </div>
+        <div class="table-wrap">
+          <table id="rpw-table" class="data-table">
+            <thead>
+              <tr>
+                <th>Rango</th>
+                <th>Tarea</th>
+                <th class="num">Tiempo (h)</th>
+                <th class="num">RPW</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon green">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>
+            </svg>
+          </div>
+          <h2 class="card-title">Asignación de Estaciones</h2>
+        </div>
+        <div class="table-wrap">
+          <table id="station-table" class="data-table">
+            <thead>
+              <tr>
+                <th>Estación</th>
+                <th>Tareas</th>
+                <th class="num">T. Estación (h)</th>
+                <th class="num">T. Ocioso (h)</th>
+                <th class="num">% Ocioso</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /tables-grid -->
+
+    <!-- EFFICIENCY BAR -->
+    <div class="card eff-card" id="eff-card" style="display:none;">
+      <div class="card-header">
+        <div class="card-icon blue">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+        </div>
+        <h2 class="card-title">Eficiencia del Sistema</h2>
+      </div>
+      <div class="eff-body">
+        <div class="eff-bar-wrap">
+          <div class="eff-bar-track">
+            <div class="eff-bar-fill" id="eff-bar-fill"></div>
+          </div>
+          <span class="eff-pct" id="eff-pct-label"></span>
+        </div>
+        <div class="eff-legend">
+          <span class="eff-leg-item"><span class="eff-dot green"></span>Tiempo productivo</span>
+          <span class="eff-leg-item"><span class="eff-dot red"></span>Tiempo ocioso</span>
+        </div>
+      </div>
+    </div>
+
+  </section><!-- /results -->
+
+</main>
+
+<footer class="footer">
+  <span>Algoritmo RPW · Ranked Positional Weight</span>
+  <span class="footer-sep">·</span>
+  <span>Balanceo de Línea de Ensamble</span>
+</footer>
+
+<script>
+const taskTimes = {};
+
+async function runBalance() {
+  const errEl = document.getElementById('error-msg');
+  errEl.innerHTML = '';
+
+  const cycle_time = parseFloat(document.getElementById('cycle_time').value);
+  if (isNaN(cycle_time) || cycle_time <= 0) {
+    showError('Ingrese un TC válido mayor que 0.');
+    return;
+  }
+
+  const times = {}, predecessors = {};
+  let hasError = false;
+
+  for (let i = 1; i <= 10; i++) {
+    const t = parseFloat(document.getElementById(`time_${i}`).value);
+    if (isNaN(t) || t <= 0) {
+      showError(`Ingrese un tiempo válido para la Tarea ${i}.`);
+      hasError = true; break;
+    }
+    times[i] = t; taskTimes[i] = t;
+    const raw = document.getElementById(`pred_${i}`).value.trim();
+    predecessors[i] = raw === '' ? [] : raw.split(',').map(p => parseInt(p.trim())).filter(p => !isNaN(p) && p >= 1 && p <= 10 && p !== i);
+  }
+  if (hasError) return;
+
+  for (let i = 1; i <= 10; i++) {
+    if (times[i] > cycle_time) {
+      showError(`La Tarea ${i} (${times[i]}h) supera el TC (${cycle_time}h).`);
+      return;
+    }
+  }
+
+  const btn = document.querySelector('.btn-run');
+  btn.classList.add('loading');
+
+  try {
+    const res = await fetch('/balance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cycle_time, times, predecessors })
+    });
+    const data = await res.json();
+    renderResults(data);
+  } catch(e) {
+    showError('Error al procesar. Verifique los datos.');
+  }
+  btn.classList.remove('loading');
+}
+
+function showError(msg) {
+  document.getElementById('error-msg').innerHTML = `<div class="error-alert"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>${msg}</div>`;
+}
+
+function renderResults(data) {
+  const resultsEl = document.getElementById('results');
+  resultsEl.style.display = 'block';
+
+  // Metrics
+  const eff = data.efficiency;
+  const effClass = eff >= 85 ? 'green' : eff >= 70 ? 'amber' : 'red';
+  document.getElementById('metrics-bar').innerHTML = `
+    <div class="metric-card">
+      <div class="metric-icon blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg></div>
+      <div class="metric-body"><span class="metric-label">Estaciones</span><span class="metric-val">${data.n_stations}</span></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon purple"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+      <div class="metric-body"><span class="metric-label">Tiempo de Ciclo</span><span class="metric-val">${data.cycle_time} <small>h</small></span></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon amber"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></div>
+      <div class="metric-body"><span class="metric-label">Tiempo Ocioso Total</span><span class="metric-val">${data.total_idle.toFixed(4)} <small>h</small></span></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon ${effClass}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+      <div class="metric-body"><span class="metric-label">Eficiencia</span><span class="metric-val">${data.efficiency} <small>%</small></span></div>
+    </div>
+  `;
+
+  // RPW Table
+  const rpwBody = document.querySelector('#rpw-table tbody');
+  rpwBody.innerHTML = '';
+  data.rpw_table.forEach(row => {
+    const tr = rpwBody.insertRow();
+    tr.innerHTML = `
+      <td><span class="rank-badge">#${row.rank}</span></td>
+      <td><span class="task-tag">T${row.task}</span></td>
+      <td class="num mono">${(taskTimes[row.task] || 0).toFixed(2)}</td>
+      <td class="num mono rpw-val">${row.rpw.toFixed(4)}</td>
+    `;
+  });
+
+  // Station Table
+  const stBody = document.querySelector('#station-table tbody');
+  stBody.innerHTML = '';
+  data.stations.forEach(s => {
+    const pct = data.cycle_time > 0 ? ((s.idle_time / data.cycle_time) * 100).toFixed(1) : '0.0';
+    const pctNum = parseFloat(pct);
+    const pctClass = pctNum > 30 ? 'pct-red' : pctNum > 15 ? 'pct-amber' : 'pct-green';
+    const tr = stBody.insertRow();
+    tr.innerHTML = `
+      <td><span class="station-tag">E${s.station}</span></td>
+      <td class="tasks-cell">${s.tasks.map(t => `<span class="task-tag sm">T${t}</span>`).join('')}</td>
+      <td class="num mono">${s.station_time.toFixed(4)}</td>
+      <td class="num mono">${s.idle_time.toFixed(4)}</td>
+      <td class="num"><span class="pct-badge ${pctClass}">${pct}%</span></td>
+    `;
+  });
+
+  // Efficiency bar
+  const effCard = document.getElementById('eff-card');
+  effCard.style.display = 'block';
+  document.getElementById('eff-bar-fill').style.width = data.efficiency + '%';
+  document.getElementById('eff-bar-fill').className = 'eff-bar-fill ' + effClass;
+  document.getElementById('eff-pct-label').textContent = data.efficiency + '%';
+
+  setTimeout(() => resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+}
+</script>
+</body>
+</html>
